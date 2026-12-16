@@ -26,10 +26,30 @@ mkdir -p "$APP_DIR" "$PAYLOAD_DIR"
 # Prefer Xcode 16.x when present (it still supports the iOS 15 deployment
 # target); fall back to whatever the runner has selected by default.
 # DEVELOPER_DIR is used instead of sudo xcode-select.
+#
+# Pick the Xcode 16.x whose iPhoneOS SDK matches an installed simulator
+# runtime. actool needs the matching runtime; Xcode 16.0's iOS 18.0 SDK
+# (build 22A3362) has no runtime on this runner, so actool fails with
+# "No simulator runtime version ... available to use with iphonesimulator
+# SDK version". Fall back to the newest Xcode 16.x when nothing matches.
 XCODE16=""
+NEWEST16=""
+RUNTIMES="$(xcrun simctl list runtimes 2>/dev/null | grep -oE '\([0-9A-Z]+\)' | tr -d '()' | sort -u || true)"
+echo "Installed simulator runtime builds: $(echo "$RUNTIMES" | tr '\n' ' ')"
 for cand in /Applications/Xcode_16*.app /Applications/Xcode16*.app; do
-    if [ -d "$cand" ]; then XCODE16="$cand"; break; fi
+    if [ -d "$cand" ]; then
+        NEWEST16="$cand"
+        SDKBUILD="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKBuild' "$cand/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/SDKSettings.plist" 2>/dev/null || true)"
+        echo "Xcode candidate: $cand (iPhoneOS SDK build ${SDKBUILD:-unknown})"
+        if [ -n "$SDKBUILD" ] && printf '%s\n' "$RUNTIMES" | grep -qx "$SDKBUILD"; then
+            XCODE16="$cand"
+        fi
+    fi
 done
+if [ -z "$XCODE16" ]; then
+    XCODE16="$NEWEST16"
+    echo "No Xcode 16.x with a matching simulator runtime; using newest: $XCODE16"
+fi
 if [ -n "$XCODE16" ]; then
     export DEVELOPER_DIR="$XCODE16/Contents/Developer"
     echo "Using Xcode 16: $XCODE16"

@@ -42,7 +42,14 @@ final class MetaLoginService {
     }
 
     private var pending: [UUID: PendingAttempt] = [:]
-    private let lock = NSLock()
+    /// Serial queue guarding `pending`. (An NSLock here trips Swift 6
+    /// concurrency warnings when used from async functions; a serial
+    /// queue is Sendable and warning-free.)
+    private let stateQueue = DispatchQueue(label: "com.museaccounts.login-state")
+
+    private func withState<T>(_ body: () -> T) -> T {
+        stateQueue.sync(execute: body)
+    }
 
     private init() {}
 
@@ -61,12 +68,9 @@ final class MetaLoginService {
 
     /// Submits a two-factor / approval code for a pending attempt.
     func submitTwoFactor(sessionID: UUID, code: String) async -> LoginOutcome {
-        lock.lock()
-        guard let attempt = pending[sessionID] else {
-            lock.unlock()
+        guard let attempt = withState({ pending[sessionID] }) else {
             return .failed(message: "登录会话已过期，请重新登录")
         }
-        lock.unlock()
         var fields = attempt.fields
         fields[attempt.codeFieldName] = code
         let page = await postForm(session: attempt.session,
@@ -80,9 +84,7 @@ final class MetaLoginService {
 
     /// Cancels (and wipes) a pending two-factor attempt.
     func cancelAttempt(sessionID: UUID) {
-        lock.lock()
-        pending.removeValue(forKey: sessionID)
-        lock.unlock()
+        withState { pending.removeValue(forKey: sessionID) }
     }
 
     /// Verifies a set of imported cookies against muse.ai.
@@ -237,11 +239,11 @@ final class MetaLoginService {
         // Two-factor / approval code form — keep the attempt for the code.
         if let codeField = findCodeField(html: page.body) {
             let sid = sessionID ?? UUID()
-            lock.lock()
-            pending[sid] = PendingAttempt(
-                session: session, storage: storage, actionURL: page.url,
-                fields: fields, referer: referer, codeFieldName: codeField)
-            lock.unlock()
+            withState {
+                pending[sid] = PendingAttempt(
+                    session: session, storage: storage, actionURL: page.url,
+                    fields: fields, referer: referer, codeFieldName: codeField)
+            }
             return .needsTwoFactor(form: LoginFormState(
                 actionURL: page.url, codeFieldName: codeField, sessionID: sid))
         }
