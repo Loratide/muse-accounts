@@ -123,9 +123,13 @@ ls -la "$APP_DIR"
 # Info.plist goes into the zip FIRST: some sideload/sign tools scan the
 # zip's local headers and only find the plist if it is at the front.
 mv "$APP_DIR" "$PAYLOAD_DIR/"
-cd "$PAYLOAD_DIR"
-zip -q -r "$IPA" "$APP_NAME.app/Info.plist"
-zip -q -r "$IPA" "$APP_NAME.app" -x "$APP_NAME.app/Info.plist"
+# Zip from build/ (not from inside Payload/): entries must carry the
+# Payload/ prefix the IPA format requires. Zipping from inside Payload/
+# drops it, and the plist check below then fails with
+# "caution: filename not matched: Payload/MuseAccounts.app/Info.plist".
+cd "$ROOT/build"
+zip -q -r "$IPA" "Payload/$APP_NAME.app/Info.plist"
+zip -q -r "$IPA" "Payload/$APP_NAME.app" -x "Payload/$APP_NAME.app/Info.plist"
 cd "$ROOT"
 
 echo "IPA written: $IPA"
