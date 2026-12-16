@@ -16,7 +16,11 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    # macos-15 (arm64) runners are capacity-starved for free accounts:
+    # run 49703332400 sat queued 15m and was cancelled unacquired.
+    # macos-14 (Intel) cross-compiles the arm64 iOS binary fine
+    # (build.sh targets arm64-apple-ios15.0 explicitly).
+    runs-on: macos-14
     steps:
       - name: Check out
         uses: actions/checkout@v4
