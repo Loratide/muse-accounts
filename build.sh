@@ -32,12 +32,15 @@ mkdir -p "$APP_DIR" "$PAYLOAD_DIR"
 # DEVELOPER_DIR is used instead of sudo xcode-select.
 sdk_version_of() {
     # $1 = Xcode.app path; prints the iPhoneOS SDK version, e.g. 26.0.
-    ls "$1/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/" 2>/dev/null \
+    { ls "$1/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/" 2>/dev/null \
         | grep -E '^iPhoneOS[0-9]+\.[0-9]+\.sdk$' | head -1 \
-        | sed -E 's/^iPhoneOS([0-9.]+)\.sdk$/\1/'
+        | sed -E 's/^iPhoneOS([0-9.]+)\.sdk$/\1/'; } || true
 }
-RUNTIME_VERSIONS="$(ls /Library/Developer/CoreSimulator/Profiles/Runtimes/ 2>/dev/null \
-    | sed -E -n 's/^iOS ([0-9.]+)\.simruntime$/\1/p' | sort -u)"
+# Installed simulator runtimes, by iOS version. Sources: .simruntime
+# bundles (system + user) and `simctl list runtimes`. Guarded with
+# || true: any of these may be absent on the runner, and with
+# `set -euo pipefail` an unguarded failure kills the whole build.
+RUNTIME_VERSIONS="$({ ls /Library/Developer/CoreSimulator/Profiles/Runtimes/ 2>/dev/null; ls ~/Library/Developer/CoreSimulator/Profiles/Runtimes/ 2>/dev/null; xcrun simctl list runtimes 2>/dev/null; } | sed -E -n 's/^iOS ([0-9.]+)\.simruntime$/\1/p; s/.*iOS ([0-9.]+) \([0-9A-Z]+\).*/\1/p' | sort -u || true)"
 echo "Installed simulator runtimes: $(echo "$RUNTIME_VERSIONS" | tr '\n' ' ')"
 XCODE_PICK=""
 # Newest first: 26.x, then 16.x. First candidate is the fallback.
