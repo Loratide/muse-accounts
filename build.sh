@@ -23,38 +23,39 @@ rm -rf "$ROOT/build" "$IPA"
 mkdir -p "$APP_DIR" "$PAYLOAD_DIR"
 
 # ---------------------------------------------------------------- Xcode pick
-# Prefer Xcode 16.x when present (it still supports the iOS 15 deployment
-# target); fall back to whatever the runner has selected by default.
-# DEVELOPER_DIR is used instead of sudo xcode-select.
-#
-# Pick the Xcode 16.x whose iPhoneOS SDK matches an installed simulator
+# Pick an Xcode whose iPhoneOS SDK matches an installed simulator
 # runtime. actool needs the matching runtime; Xcode 16.0's iOS 18.0 SDK
 # (build 22A3362) has no runtime on this runner, so actool fails with
 # "No simulator runtime version ... available to use with iphonesimulator
-# SDK version". Fall back to the newest Xcode 16.x when nothing matches.
-XCODE16=""
-NEWEST16=""
-RUNTIMES="$(xcrun simctl list runtimes 2>/dev/null | grep -oE '\([0-9A-Z]+\)' | tr -d '()' | sort -u || true)"
-echo "Installed simulator runtime builds: $(echo "$RUNTIMES" | tr '\n' ' ')"
-for cand in /Applications/Xcode_16*.app /Applications/Xcode16*.app; do
-    if [ -d "$cand" ]; then
-        NEWEST16="$cand"
-        SDKBUILD="$(/usr/libexec/PlistBuddy -c 'Print :DTSDKBuild' "$cand/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk/SDKSettings.plist" 2>/dev/null || true)"
-        echo "Xcode candidate: $cand (iPhoneOS SDK build ${SDKBUILD:-unknown})"
-        if [ -n "$SDKBUILD" ] && printf '%s\n' "$RUNTIMES" | grep -qx "$SDKBUILD"; then
-            XCODE16="$cand"
-        fi
+# SDK version". Runtimes installed here are iOS 18.5/18.6 and 26.x, so an
+# Xcode 26.x (iOS 26 SDK) matches; Xcode 16.x is the fallback.
+# DEVELOPER_DIR is used instead of sudo xcode-select.
+sdk_version_of() {
+    # $1 = Xcode.app path; prints the iPhoneOS SDK version, e.g. 26.0.
+    ls "$1/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/" 2>/dev/null \
+        | grep -E '^iPhoneOS[0-9]+\.[0-9]+\.sdk$' | head -1 \
+        | sed -E 's/^iPhoneOS([0-9.]+)\.sdk$/\1/'
+}
+RUNTIME_VERSIONS="$(ls /Library/Developer/CoreSimulator/Profiles/Runtimes/ 2>/dev/null \
+    | sed -E -n 's/^iOS ([0-9.]+)\.simruntime$/\1/p' | sort -u)"
+echo "Installed simulator runtimes: $(echo "$RUNTIME_VERSIONS" | tr '\n' ' ')"
+XCODE_PICK=""
+# Newest first: 26.x, then 16.x. First candidate is the fallback.
+for cand in /Applications/Xcode_26.app /Applications/Xcode_16.4.app /Applications/Xcode_16.3.app /Applications/Xcode_16.2.app /Applications/Xcode_16.1.app /Applications/Xcode_16.0.0.app /Applications/Xcode_16.app; do
+    [ -d "$cand" ] || continue
+    V="$(sdk_version_of "$cand")"
+    echo "Xcode candidate: $cand (iPhoneOS SDK ${V:-unknown})"
+    if [ -z "$XCODE_PICK" ]; then XCODE_PICK="$cand"; fi
+    if [ -n "$V" ] && printf '%s\n' "$RUNTIME_VERSIONS" | grep -qx "$V"; then
+        XCODE_PICK="$cand"
+        break
     fi
 done
-if [ -z "$XCODE16" ]; then
-    XCODE16="$NEWEST16"
-    echo "No Xcode 16.x with a matching simulator runtime; using newest: $XCODE16"
-fi
-if [ -n "$XCODE16" ]; then
-    export DEVELOPER_DIR="$XCODE16/Contents/Developer"
-    echo "Using Xcode 16: $XCODE16"
+if [ -n "$XCODE_PICK" ]; then
+    export DEVELOPER_DIR="$XCODE_PICK/Contents/Developer"
+    echo "Using Xcode: $XCODE_PICK"
 else
-    echo "No Xcode 16 found; using default developer dir:"
+    echo "No Xcode 16/26 found; using default developer dir:"
     xcode-select -p || true
 fi
 xcodebuild -version || true

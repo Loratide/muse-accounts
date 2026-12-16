@@ -76,7 +76,7 @@
 
 ## 6. 构建（无 Mac、无签名）
 
-- GitHub Actions `macos-15` runner；优先选 Xcode 16.x（仍支持 iOS 15 部署目标），否则默认 Xcode。
+- GitHub Actions `macos-15` runner；选 Xcode 时以 iPhoneOS SDK 与已装模拟器 runtime 匹配为准（Xcode 16.0 的 iOS 18.0 SDK 在 runner 上没有对应 runtime，actool 会失败；通常选中 Xcode 26.x），否则用默认 Xcode。
 - `build.sh`：`swiftc -parse-as-library -O -swift-version 5 -target arm64-apple-ios15.0` 编译 `native/*.swift`；`actool` 编译 Assets.xcassets；PlistBuddy 合并图标部分 plist；`PkgInfo` 为 `APPL????`；IPA 打包时 Info.plist 先入 zip（侧载/签名工具按 zip 本地头找 plist）。
 - 产物：未签名 IPA，TrollStore 侧载。
 

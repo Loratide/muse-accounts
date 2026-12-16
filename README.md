@@ -31,7 +31,7 @@
 
 GitHub Actions 自动构建（`main` 分支推送或手动触发）：
 
-- Runner：`macos-15`，优先使用 Xcode 16.x（支持 iOS 15 部署目标），否则用默认 Xcode。
+- Runner：`macos-15`，选 Xcode 时以 iPhoneOS SDK 与已装模拟器 runtime 匹配为准（通常是 Xcode 26.x），否则用默认 Xcode。
 - 构建脚本：`./build.sh [版本] [构建号]`，产物 `MuseAccounts.ipa`。
 - 最低系统版本硬性校验：`MinimumOSVersion` 必须为 `15.0`，否则构建失败。
 
