@@ -60,13 +60,13 @@ otool -l "$APP_DIR/$APP_NAME" | grep -A3 LC_BUILD_VERSION | head -8 || true
 
 # ------------------------------------------------------------- Compile assets
 echo "Compiling asset catalog (minimum-deployment-target 15.0)..."
-# NOTE: pass --sdk explicitly. Without it, actool resolves the
-# iphonesimulator SDK on this runner and fails with "No simulator runtime
-# version ... available to use with iphonesimulator SDK version"
+# NOTE: --sdk belongs to xcrun, not actool (actool rejects it with
+# "Unknown argument '--sdk'"). Without an explicit SDK, actool resolves
+# the iphonesimulator SDK on this runner and fails with "No simulator
+# runtime version ... available to use with iphonesimulator SDK version"
 # (the runner has no iOS 18.0 simulator runtime). This is an unsigned IPA
 # for a real iPhone, so the iphoneos (device) SDK is the right one.
-xcrun actool \
-    --sdk "$SDK" \
+xcrun --sdk "$SDK" actool \
     --output-format human-readable-text --notices --warnings \
     --export-dependency-info "$ROOT/build/asset_dependencies" \
     --output-partial-info-plist "$ROOT/build/asset_partial.plist" \
