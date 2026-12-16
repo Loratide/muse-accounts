@@ -1,0 +1,59 @@
+name: Build iOS IPA
+
+# Builds an UNSIGNED IPA for sideloading (TrollStore) on a macOS runner.
+# No Apple Developer account, no codesigning — plain swiftc + actool.
+# MinimumOSVersion must be 15.0; the build fails otherwise.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "native/**"
+      - "ios/**"
+      - "build.sh"
+      - ".github/workflows/ios.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Build unsigned IPA
+        run: ./build.sh 0.1.0 "${{ github.run_number }}"
+
+      - name: Verify IPA contents
+        run: |
+          set -euo pipefail
+          test -f MuseAccounts.ipa
+          ls -la MuseAccounts.ipa
+          TMP="$(mktemp -d)"
+          unzip -q -o MuseAccounts.ipa -d "$TMP"
+          APP="$TMP/Payload/MuseAccounts.app"
+          echo "--- Info.plist ---"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist"
+          MIN_OS="$(/usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist")"
+          echo "MinimumOSVersion: $MIN_OS"
+          if [ "$MIN_OS" != "15.0" ]; then
+            echo "ERROR: MinimumOSVersion is $MIN_OS, expected 15.0" >&2
+            exit 1
+          fi
+          echo "--- Binary ---"
+          lipo -info "$APP/MuseAccounts"
+          file "$APP/MuseAccounts"
+          test -f "$APP/Assets.car"
+          echo "--- IPA layout (Info.plist must be first) ---"
+          unzip -l MuseAccounts.ipa | head -8
+          rm -rf "$TMP"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: MuseAccounts-ipa
+          path: MuseAccounts.ipa
+          if-no-files-found: error
+          retention-days: 30
