@@ -41,7 +41,7 @@ final class AccountStore: ObservableObject {
     }
 
     func addAccount(_ account: Account, cookies: [StoredCookie]) {
-        KeychainStore.saveCookies(cookies, for: account.id)
+        _ = KeychainStore.saveCookies(cookies, for: account.id)
         accounts.append(account)
         persist()
     }
@@ -87,7 +87,7 @@ final class AccountStore: ObservableObject {
     }
 
     func saveCookies(_ cookies: [StoredCookie], for accountID: UUID) {
-        KeychainStore.saveCookies(cookies, for: accountID)
+        _ = KeychainStore.saveCookies(cookies, for: accountID)
     }
 
     func clearCookies(for accountID: UUID) {

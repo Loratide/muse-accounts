@@ -334,8 +334,8 @@ struct AddAccountSheet: View {
             email: email.trimmingCharacters(in: .whitespaces),
             proxy: proxy.trimmingCharacters(in: .whitespaces),
             timezone: timezone.trimmingCharacters(in: .whitespaces),
-            loginState: .loggedIn,
-            lastVerifiedAt: Date())
+            lastVerifiedAt: Date(),
+            loginState: .loggedIn)
         store.addAccount(account, cookies: cookies)
         store.activeAccountID = account.id
         presentationMode.wrappedValue.dismiss()
